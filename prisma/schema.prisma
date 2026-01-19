@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite" // в проде замените на postgresql
+  url      = env("DATABASE_URL")
+}
+
+/////////////////////////////////////////////////
+// Единые enum'ы для статуса и доставки заказа //
+/////////////////////////////////////////////////
+enum OrderStatus {
+  new
+  picking
+  awaiting_payment
+  paid
+  completed
+  cancelled
+}
+
+enum DeliveryMethod {
+  pickup
+  delivery
+}
+
+////////////////
+// Категории  //
+////////////////
+model Category {
+  id           String    @id @default(uuid())
+  name         String
+  isActive     Boolean   @default(true)
+  displayOrder Int       @default(0)
+  isMold       Boolean   @default(false) // категория с плесенью (для конструктора)
+  products     Product[]
+}
+
+//////////////
+// Товары   //
+//////////////
+model Product {
+  id                 String  @id @default(uuid())
+  name               String
+  sigmaName          String?
+  article            String?
+  description        String?
+  imageUrl           String?
+  priceRub           Int
+  unit               String // "kg" | "pcs"
+  avgPackWeightGrams Int?    @default(0) // средний вес кусочка (для unit='kg')
+  remainder          Int
+  isActive           Boolean @default(true)
+  displayOrder       Int     @default(0)
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  orderItems     OrderItem[]
+  recipeProducts RecipeProduct[]
+
+  productGroups ProductOnGroup[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([article])
+  @@index([sigmaName])
+  @@index([categoryId, displayOrder], name: "Product_categoryId_displayOrder_idx")
+}
+
+/////////////////////////////
+// Рекомендационные группы //
+/////////////////////////////
+model ProductGroup {
+  id               String  @id @default(uuid())
+  name             String
+  slug             String? @unique
+  isPublic         Boolean @default(false) // показывать ли в каталоге
+  useInConstructor Boolean @default(false) // использовать ли в конструкторе сырной тарелки
+  basePercent      Int     @default(0) // базовый процент участия в конструкторе (0-100)
+  displayOrder     Int     @default(0)
+
+  products ProductOnGroup[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProductOnGroup {
+  productId String
+  groupId   String
+
+  product Product      @relation(fields: [productId], references: [id])
+  group   ProductGroup @relation(fields: [groupId], references: [id])
+
+  @@id([productId, groupId])
+  @@index([groupId])
+}
+
+////////////////
+// Клиенты    //
+////////////////
+model Customer {
+  id              String  @id @default(uuid())
+  name            String
+  email           String? @unique
+  phone           String? @unique
+  passwordHash    String
+  mustSetPassword Boolean @default(false)
+
+  role            String @default("CUSTOMER") // CUSTOMER | MANAGER | ADMIN
+  discountPercent Int    @default(0)
+
+  addresses Address[]
+  orders    Order[]
+
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  telegram  TelegramRecipient? @relation(name: "CustomerTelegram")
+}
+
+////////////////
+// Адреса     //
+////////////////
+model Address {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  label     String?
+  city      String?
+  street    String?
+  house     String?
+  entrance  String?
+  apartment String?
+  comment   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+////////////////
+// Заказы     //
+////////////////
+model Order {
+  id String @id @default(uuid())
+
+  // текущая связка с Customer
+  customerId    String?
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  customerName  String
+  customerPhone String
+  customerEmail String?
+
+  deliveryMethod  DeliveryMethod @default(pickup)
+  deliveryAddress String? // адрес, если доставка
+  comment         String?
+
+  status   OrderStatus @default(new)
+  totalRub Int
+
+  items OrderItem[]
+
+  deliveryRub     Int       @default(0)
+  paymentLink     String?
+  cloudpaymentsId String?
+  paidAt          DateTime?
+
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  telegramReminders TelegramReminder[] @relation(name: "OrderReminders")
+
+  @@index([status, createdAt], name: "Order_status_createdAt_idx")
+  @@index([customerId, createdAt], name: "Order_customerId_createdAt_idx")
+  @@index([customerId])
+}
+
+////////////////////
+// Позиции заказа //
+////////////////////
+model OrderItem {
+  id String @id @default(uuid())
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  productName  String
+  unit         String // "kg" | "pcs"
+  priceRub     Int // за кг/шт на момент заказа
+  quantity     Int // граммы (kg) или штуки (pcs)
+  lineTotalRub Int
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId], name: "OrderItem_orderId_idx")
+}
+
+/////////////////////
+// Тех. лог синка  //
+/////////////////////
+model SyncLog {
+  id        String   @id @default(uuid())
+  status    String // "OK" | "ERROR"
+  message   String?
+  createdAt DateTime @default(now())
+}
+
+/////////////////////
+// Получатели TG   //
+/////////////////////
+model TelegramRecipient {
+  id          String  @id @default(cuid())
+  chatId      String  @unique
+  username    String?
+  isAdmin     Boolean @default(false)
+  allowOrders Boolean @default(true)
+
+  // one-to-one с Customer
+  customer   Customer? @relation(name: "CustomerTelegram", fields: [customerId], references: [id])
+  customerId String?   @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([username])
+}
+
+model TelegramReminder {
+  id        String   @id @default(cuid())
+  orderId   String
+  dueAt     DateTime
+  sent      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // one-to-many к Order
+  order Order @relation(name: "OrderReminders", fields: [orderId], references: [id])
+
+  @@index([dueAt, sent])
+}
+
+// --- About page blocks ---
+
+enum BlockKind {
+  TEXT // только текст
+  IMAGE_LEFT // фото слева, текст справа
+  IMAGE_RIGHT // текст слева, фото справа
+  GALLERY // галерея (несколько фото)
+}
+
+model PageBlock {
+  id           String    @id @default(cuid())
+  page         String    @default("about")
+  kind         BlockKind
+  displayOrder Int
+  data         Json
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([page, displayOrder])
+}
+
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  actorId    String // Customer.id администратора
+  action     String // "order.bulk_status", "order.export_csv", ...
+  targetType String // "order" | "product" | "customer" | "system" | ...
+  targetId   String?
+  ip         String?
+  userAgent  String?
+  payload    Json?
+}
+
+// === Events module ===
+enum BookingStatus {
+  pending
+  paid
+  canceled
+  expired
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  place       String
+  startsAt    DateTime
+  durationMin Int?
+  priceRub    Int // цена за 1 место в рублях
+  description String
+  photoUrl    String?
+  seatsTotal  Int
+  seatsLeft   Int
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bookings EventBooking[]
+}
+
+model EventBooking {
+  id               String        @id @default(uuid())
+  eventId          String
+  event            Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name             String
+  phone            String
+  comment          String?
+  qty              Int
+  amountRub        Int
+  status           BookingStatus @default(pending)
+  paymentLink      String?
+  paymentExpiresAt DateTime?
+  paidAt           DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model EventsNotice {
+  id        String   @id @default("global")
+  content   String
+  updatedAt DateTime @updatedAt
+}
+
+///////////////
+// Рецепты   //
+///////////////
+model RecipeCategory {
+  id           String  @id @default(uuid())
+  name         String
+  isActive     Boolean @default(true)
+  displayOrder Int     @default(0)
+
+  recipes Recipe[]
+}
+
+model Recipe {
+  id               String  @id @default(uuid())
+  title            String
+  shortDescription String?
+  previewImageUrl  String?
+  coverUrl         String?
+  mediaNote        String?
+  ingredientsText  String?
+  content          String?
+  isActive         Boolean @default(true)
+
+  categoryId String?
+  category   RecipeCategory? @relation(fields: [categoryId], references: [id])
+
+  recipeProducts RecipeProduct[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([isActive, categoryId, createdAt])
+}
+
+model RecipeProduct {
+  id        String @id @default(uuid())
+  recipeId  String
+  productId String
+
+  recipe  Recipe  @relation(fields: [recipeId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([recipeId, productId])
+  @@index([productId])
+}

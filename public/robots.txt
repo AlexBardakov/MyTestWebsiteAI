@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /admin-orders
+Disallow: /admin-inventory
+Sitemap: https://fourkings.ru/sitemap.xml

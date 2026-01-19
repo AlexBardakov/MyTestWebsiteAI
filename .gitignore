@@ -1,0 +1,11 @@
+node_modules
+.next
+.env
+prisma/dev.db
+tmp
+public/uploads
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+venv/

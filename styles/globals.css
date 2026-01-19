@@ -1,0 +1,102 @@
+/* styles/globals.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Цвета и общие переменные */
+:root{
+  --gold:#d4af37;
+  --gold-2:#ffdf70;
+  --ink:#111111;
+  --ink-2:#2a2a2a;
+  --border:#eaeaea;
+  --bg:#faf9f7;
+  --card:#ffffff;
+}
+
+/* Градиентная подложка страниц */
+.page-gradient{
+  background:
+    radial-gradient(1200px 400px at 20% -10%, rgba(212,175,55,0.10), transparent 60%),
+    radial-gradient(800px 300px at 90% 10%, rgba(255,223,112,0.12), transparent 60%),
+    linear-gradient(180deg, #fff 0%, #f9f7f3 100%);
+}
+
+/* Карточка */
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:1rem;
+  box-shadow: 0 4px 16px rgba(0,0,0,.04);
+}
+
+/* Кнопки */
+.btn{
+  @apply inline-flex items-center justify-center font-semibold rounded-2xl px-4 py-2 transition;
+  box-shadow: 0 6px 18px rgba(0,0,0,.05);
+}
+.btn:hover{ transform: translateY(-1px); box-shadow:0 10px 22px rgba(0,0,0,.08); }
+.btn:active{ transform: translateY(0); }
+
+.btn-primary{
+  color:#111;
+  background: linear-gradient(135deg, var(--gold), var(--gold-2));
+  border: 1px solid rgba(0,0,0,.06);
+}
+.btn-outline{
+  @apply border;
+  border-color: var(--border);
+  background:#fff;
+}
+.btn-ghost{
+  background: transparent;
+  border:1px solid transparent;
+}
+
+/* Токены */
+.bg-gold{ background-color: var(--gold); }
+.text-gold{ color: var(--gold); }
+
+/* Заголовок секции каталога */
+.section{
+  position: relative;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background:
+    radial-gradient(600px 80px at 0% 0%, rgba(212,175,55,.07), transparent 60%),
+    radial-gradient(600px 80px at 100% 0%, rgba(255,223,112,.08), transparent 60%);
+  border:1px solid var(--border);
+}
+.section-title{
+  @apply text-xl md:text-2xl font-bold tracking-wide;
+  letter-spacing: .02em;
+}
+
+/* Единый размер изображений товара */
+.product-img{
+  width: 100%;
+  aspect-ratio: 4 / 3;     /* единый ратио */
+  object-fit: cover;        /* обрезаем по центру */
+  border-radius: .75rem;
+  border:1px solid var(--border);
+  background: #f3f3f3;
+}
+
+/* «Чипсы» для навигации по категориям */
+.chips{
+  @apply flex flex-wrap gap-2;
+}
+.chip{
+  @apply text-sm rounded-full px-3 py-1 border transition;
+  border-color: var(--border);
+  background:#fff;
+}
+.chip:hover{ @apply text-black; transform: translateY(-1px); }
+
+/* Fallback для line-clamp-2 (если плагина нет) */
+.line-clamp-2{
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
